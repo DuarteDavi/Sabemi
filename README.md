@@ -107,11 +107,53 @@ A API estará disponível em `http://localhost:5132`
 
 - **Swagger UI**: http://localhost:5132/swagger
 
-### 5. Variáveis de Ambiente
+### 5. Frontend React + Vite
 
-**Desenvolvimento**:
+**Pré-requisitos:**
+- Node.js 16+ e npm
+
+**Instalação:**
+```bash
+cd WebhookPagamentos.Frontend
+npm install
+```
+
+**Executar em desenvolvimento:**
+```bash
+npm run dev
+```
+
+A aplicação estará disponível em `http://localhost:5173`
+
+**Compilar para produção:**
+```bash
+npm run build
+```
+
+Saída em `dist/` pronta para deployment.
+
+**Funcionais do Dashboard:**
+- ✅ Listagem de todos os eventos de pagamento
+- ✅ Filtro por status (Sucesso/Erro)
+- ✅ Filtro por ID do contrato
+- ✅ Botão de atualizar manualmente
+- ✅ Botão para limpar filtros
+- ✅ Tabela responsiva com formatação de moeda (BRL) e data
+- ✅ Indicadores visuais de status (badges coloridas)
+- ✅ Estados de carregamento, erro e vazio
+- ✅ Sem autenticação (frontend consome API sem API Key)
+
+### 6. Variáveis de Ambiente
+
+**Desenvolvimento - Backend**:
 ```bash
 API_KEY=chave-segura-minimo-32-caracteres
+DATABASE_PROVIDER=SQLite
+```
+
+**Desenvolvimento - Frontend**:
+```bash
+VITE_API_URL=http://localhost:5132
 ```
 
 **Produção** (SQL Server):
@@ -394,7 +436,7 @@ dotnet publish -c Release
 
 ## Melhorias Futuras
 
-1. **Frontend React** para visualizar eventos em tempo real
+1. ✅ **Frontend React com Vite** - Dashboard para visualizar eventos (IMPLEMENTADO)
 2. **Webhook para notificar consumidores** de sucesso/erro
 3. **Rate limiting** por ApiKey
 4. **Auditoria completa** de modificações
