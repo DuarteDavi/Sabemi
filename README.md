@@ -1,6 +1,6 @@
 # Webhook Pagamentos - Sistema de Processamento de Notificações de Pagamento
 
-Solução completa para receber, validar, armazenar e processar webhooks de pagamentos de forma segura e confiável.
+Solução para receber, validar, armazenar e processar webhooks de pagamentos com idempotência e processamento em background.
 
 ## Visão Geral
 
@@ -30,8 +30,8 @@ A solução segue padrões clean architecture com separação clara de responsab
 - **.NET 8.0** - Framework
 - **ASP.NET Core** - Web API
 - **Entity Framework Core 8.0** - ORM
-- **SQLite** - Banco de dados (desenvolvimento/teste)
-- **SQL Server** - Suportado (produção)
+- **SQLite** - Banco de dados (validado localmente)
+- **SQL Server** - Suportado (migrations criadas, execução não validada)
 - **FluentValidation** - Validações declarativas
 - **xUnit + Moq** - Testes
 - **Swagger/OpenAPI** - Documentação interativa
@@ -322,6 +322,12 @@ curl -X POST http://localhost:5132/api/webhooks/pagamento \
 - ✅ Sem credenciais nos commits (gitignore)
 - ✅ Sem secrets no appsettings padrão
 
+## Limitações
+
+- Fila em memória: eventos pendentes podem ser perdidos em reinicializações. Para produção, use fila persistente (RabbitMQ, Azure Service Bus, etc.)
+- SQL Server: Migrations criadas e validadas para SQL Server, mas execução não testada por falta de LocalDB instalado
+- Swagger: Apenas em ambiente Development
+
 ## Performance e Escalabilidade
 
 - ✅ Índices em campos críticos (IdTransacao, IdContrato, Status)
@@ -409,4 +415,5 @@ Projeto de avaliação técnica - Sabemi TEC
 
 ---
 
-**Desenvolvido com** ✅ build, ✅ testes, ✅ documentação
+**Status:** ✅ Build, ✅ Testes (23 passing), ✅ Documentação  
+**Ambiente:** Development

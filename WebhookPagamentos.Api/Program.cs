@@ -34,7 +34,8 @@ using (var scope = app.Services.CreateScope())
     var services = scope.ServiceProvider;
     var context = services.GetRequiredService<WebhookPagamentosContext>();
 
-    if (context.Database.IsRelational())
+    // Check if using SQL Server (migrations) or SQLite/InMemory (EnsureCreated)
+    if (context.Database.IsRelational() && context.Database.ProviderName?.Contains("SqlServer") == true)
     {
         context.Database.Migrate();
     }

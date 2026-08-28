@@ -377,4 +377,44 @@ public class WebhookIntegrationTests
         Assert.Single(result);
         Assert.Equal("CTR-ESPECIFICA", result[0].GetProperty("id_contrato").GetString());
     }
+
+    [Fact]
+    public async Task PostWebhook_Concurrent_DeveRetornarSucessoSemErroInterno()
+    {
+        await _fixture.ClearDatabaseAsync();
+        var client = _fixture.CreateClient();
+
+        var payload = new
+        {
+            id_transacao = "TRX-CONCURRENT-TEST",
+            id_contrato = "CTR-CONCURRENT-TEST",
+            valor = 999.99m,
+            data_pagamento = DateTime.UtcNow.AddDays(-1).ToString("O"),
+            status = "Sucesso"
+        };
+
+        var json = JsonSerializer.Serialize(payload);
+
+        // Send two requests concurrently with same transaction ID
+        var task1 = client.PostAsync("/api/webhooks/pagamento", new StringContent(json, Encoding.UTF8, "application/json"));
+        var task2 = client.PostAsync("/api/webhooks/pagamento", new StringContent(json, Encoding.UTF8, "application/json"));
+
+        await Task.WhenAll(task1, task2);
+
+        var response1 = await task1;
+        var response2 = await task2;
+
+        // Both should succeed with 202 (neither should return 500)
+        Assert.Equal(HttpStatusCode.Accepted, response1.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, response2.StatusCode);
+
+        // Verify at least one transaction was recorded
+        var getResponse = await client.GetAsync("/api/webhooks/eventos/filtrar?idContrato=CTR-CONCURRENT-TEST");
+        var responseBody = await getResponse.Content.ReadAsStringAsync();
+        var result = JsonSerializer.Deserialize<JsonElement[]>(responseBody);
+
+        Assert.NotEmpty(result);
+        Assert.True(result.Length >= 1, "At least one record should exist");
+        Assert.Equal("TRX-CONCURRENT-TEST", result[0].GetProperty("id_transacao").GetString());
+    }
 }

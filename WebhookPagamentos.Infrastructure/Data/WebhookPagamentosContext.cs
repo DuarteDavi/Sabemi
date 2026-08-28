@@ -30,17 +30,15 @@ public class WebhookPagamentosContext : DbContext
                 .HasMaxLength(50);
 
             entity.Property(e => e.Valor)
-                .HasColumnType("REAL");
+                .HasPrecision(18, 2);
 
             entity.Property(e => e.Status)
                 .IsRequired()
                 .HasMaxLength(20);
 
-            entity.Property(e => e.DataRecebimento)
-                .HasColumnType("TEXT");
+            entity.Property(e => e.DataRecebimento);
 
-            entity.Property(e => e.ErroProcessamento)
-                .HasColumnType("TEXT");
+            entity.Property(e => e.ErroProcessamento);
 
             entity.HasIndex(e => e.IdTransacao).IsUnique();
             entity.HasIndex(e => e.IdContrato);
@@ -57,14 +55,13 @@ public class WebhookPagamentosContext : DbContext
                 .HasMaxLength(50);
 
             entity.Property(e => e.SaldoRestante)
-                .HasColumnType("REAL");
+                .HasPrecision(18, 2);
 
             entity.Property(e => e.Status)
                 .IsRequired()
                 .HasMaxLength(20);
 
-            entity.Property(e => e.UltimaAtualizacao)
-                .HasColumnType("TEXT");
+            entity.Property(e => e.UltimaAtualizacao);
 
             entity.HasIndex(e => e.IdContrato).IsUnique();
         });

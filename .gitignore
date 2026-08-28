@@ -35,8 +35,7 @@ TestResults/
 *.coveragexml
 *.trx
 
-# Entity Framework
-Migrations/
+# Entity Framework migrations are committed to repository
 
 # Environment variables
 .env

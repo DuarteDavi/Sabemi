@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
+using System.Linq;
 
 public class ProcessadorWebhookBackgroundService : BackgroundService, IProcessadorWebhook
 {
@@ -31,6 +32,22 @@ public class ProcessadorWebhookBackgroundService : BackgroundService, IProcessad
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("ProcessadorWebhookBackgroundService iniciado");
+
+        // Retrieve pending events from database on startup
+        using (var scope = _serviceProvider.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<WebhookPagamentosContext>();
+            var pendingEvents = await context.EventosLog
+                .Where(e => !e.Processado)
+                .Select(e => e.Id)
+                .ToListAsync(stoppingToken);
+
+            foreach (var eventId in pendingEvents)
+            {
+                _filaProcessamento.Enqueue(eventId);
+                _logger.LogInformation("Evento pendente {EventId} adicionado à fila de processamento", eventId);
+            }
+        }
 
         while (!stoppingToken.IsCancellationRequested)
         {
