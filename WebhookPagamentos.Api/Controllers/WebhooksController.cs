@@ -23,6 +23,26 @@ public class WebhooksController : ControllerBase
         _logger = logger;
     }
 
+    /// <summary>
+    /// Recebe um webhook de pagamento e o processa de forma assíncrona.
+    /// Requer autenticação via header X-API-Key.
+    /// </summary>
+    /// <remarks>
+    /// Exemplo de payload:
+    /// {
+    ///   "id_transacao": "TRX-TESTE-001",
+    ///   "id_contrato": "CTR-CLIENTE-001",
+    ///   "valor": 299.90,
+    ///   "data_pagamento": "2026-08-27T20:00:00Z",
+    ///   "status": "Sucesso"
+    /// }
+    ///
+    /// Respostas:
+    /// - 202 Accepted: Webhook recebido com sucesso (processamento assíncrono)
+    /// - 400 Bad Request: Dados inválidos
+    /// - 401 Unauthorized: API Key inválida ou ausente
+    /// - 500 Internal Server Error: Erro ao processar
+    /// </remarks>
     [HttpPost("pagamento")]
     [Produces("application/json")]
     public async Task<ActionResult<WebhookPagamentoResponse>> ProcessarPagamento(

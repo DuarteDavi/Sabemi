@@ -114,6 +114,139 @@ npm run dev
 
 ---
 
+## Como Executar e Testar
+
+### Terminal 1: Iniciar Backend
+
+```powershell
+$env:API_KEY = "teste-local-123"
+$env:DATABASE_PROVIDER = "SQLite"
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+cd ".\WebhookPagamentos.Api"
+dotnet run
+```
+
+**Resultado esperado:**
+```
+Building...
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:5132
+```
+
+**Endpoints disponíveis:**
+- API: `http://localhost:5132`
+- Swagger: `http://localhost:5132/swagger`
+
+### Terminal 2: Iniciar Frontend
+
+```powershell
+cd ".\WebhookPagamentos.Frontend"
+npm install
+$env:VITE_API_URL = "http://localhost:5132"
+npm run dev
+```
+
+**Resultado esperado:**
+```
+  ➜  local:   http://localhost:5173/
+```
+
+---
+
+### Teste Manual via Swagger (Sem PowerShell/curl)
+
+**Passo 1: Abrir o Swagger**
+- Abra `http://localhost:5132/swagger` no navegador
+
+**Passo 2: Autorizar (Informar a API Key)**
+1. Clique no botão **"Authorize"** (canto superior direito, ícone 🔒)
+2. No campo **"X-API-Key"**, informe: `teste-local-123`
+3. Clique em **"Authorize"** e depois em **"Close"**
+
+**Passo 3: Enviar um Webhook via POST**
+1. Procure por **POST /api/Webhooks/pagamento**
+2. Clique em **"Try it out"**
+3. No campo **"Request body"**, copie e cole o seguinte JSON:
+
+```json
+{
+  "id_transacao": "TRX-TESTE-001",
+  "id_contrato": "CTR-CLIENTE-001",
+  "valor": 299.90,
+  "data_pagamento": "2026-08-27T20:00:00Z",
+  "status": "Sucesso"
+}
+```
+
+4. Clique em **"Execute"**
+5. Confirme que a resposta é **HTTP 202 Accepted**
+
+**Resposta esperada:**
+```json
+{
+  "sucesso": true,
+  "mensagem": "Webhook recebido com sucesso",
+  "idTransacao": "TRX-TESTE-001"
+}
+```
+
+**Passo 4: Verificar o Evento no Frontend**
+1. Abra `http://localhost:5173` em outra aba
+2. Aguarde alguns segundos (processamento assíncrono)
+3. Clique em **"Atualizar"** ou aguarde autorefresh
+4. Confirme que o evento aparece na tabela com:
+   - **Status**: "Sucesso" (badge verde)
+   - **Processado**: "Sim" (após alguns segundos)
+
+**Passo 5: Testar Idempotência (Webhook Duplicado)**
+1. Volte ao Swagger
+2. Clique em **"Try it out"** novamente
+3. **Copie exatamente o mesmo JSON** (mesmo `id_transacao`)
+4. Clique em **"Execute"**
+5. Confirme que a resposta é **HTTP 202 Accepted** com mensagem **"Webhook já processado (idempotência)"**
+
+**Passo 6: Testar com ID Diferente**
+1. Altere apenas o `id_transacao` para um novo valor (ex: `TRX-TESTE-002`)
+2. Clique em **"Execute"**
+3. Confirme que foi aceito novamente
+4. Verifique no frontend que o novo evento apareceu
+
+---
+
+### Teste de Autenticação (Sem API Key)
+
+**Passo 1: Retirar Autorização**
+1. Clique em **"Authorize"** novamente
+2. Clique em **"Logout"**
+
+**Passo 2: Tentar Enviar Webhook**
+1. Procure por **POST /api/Webhooks/pagamento**
+2. Clique em **"Try it out"**
+3. Cole o JSON (qualquer um)
+4. Clique em **"Execute"**
+5. Confirme que a resposta é **HTTP 401 Unauthorized** com mensagem **"ApiKey inválida"**
+
+---
+
+### Limpar o Banco SQLite (Para Teste do Zero)
+
+Se desejar remover todos os eventos e começar do zero:
+
+```powershell
+# 1. Encerrar a API (Ctrl+C no Terminal 1)
+
+# 2. Deletar arquivos do banco SQLite
+cd ".\WebhookPagamentos.Api"
+Remove-Item WebhookPagamentos.db* -Force -ErrorAction SilentlyContinue
+
+# 3. Reiniciar a API
+dotnet run
+```
+
+**Nota:** Os arquivos `WebhookPagamentos.db`, `WebhookPagamentos.db-shm` e `WebhookPagamentos.db-wal` não são versionados (estão no `.gitignore`). Eles são criados automaticamente na primeira execução.
+
+---
+
 ### 1. Restaurar dependências
 
 ```bash
