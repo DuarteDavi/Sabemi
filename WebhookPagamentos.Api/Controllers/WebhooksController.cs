@@ -47,9 +47,10 @@ public class WebhooksController : ControllerBase
     [Produces("application/json")]
     public async Task<ActionResult<WebhookPagamentoResponse>> ProcessarPagamento(
         [FromBody] WebhookPagamentoRequest request,
+        [FromHeader(Name = "X-API-Key")] string? apiKey,
         CancellationToken cancellationToken)
     {
-        if (!ValidarApiKey())
+        if (!ValidarApiKey(apiKey))
         {
             _logger.LogWarning("Requisição não autorizada");
             return Unauthorized(new { mensagem = "ApiKey inválida" });
@@ -114,9 +115,9 @@ public class WebhooksController : ControllerBase
         return BadRequest(new { mensagem = "Forneça 'status' ou 'idContrato' como filtro" });
     }
 
-    private bool ValidarApiKey()
+    private bool ValidarApiKey(string? apiKey)
     {
-        if (!Request.Headers.TryGetValue("X-API-Key", out var apiKeyHeader))
+        if (string.IsNullOrEmpty(apiKey))
         {
             return false;
         }
@@ -128,6 +129,6 @@ public class WebhooksController : ControllerBase
             return false;
         }
 
-        return apiKeyHeader.ToString() == expectedApiKey;
+        return apiKey == expectedApiKey;
     }
 }
