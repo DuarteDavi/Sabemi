@@ -5,8 +5,12 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? "Server=(localdb)\\mssqllocaldb;Database=WebhookPagamentosDb;Trusted_Connection=true;";
+var databaseProvider = Environment.GetEnvironmentVariable("DATABASE_PROVIDER") ?? "SqlServer";
+var useSqlite = databaseProvider.Equals("SQLite", StringComparison.OrdinalIgnoreCase);
+var connectionString = useSqlite
+    ? "Data Source=WebhookPagamentos.db"
+    : builder.Configuration.GetConnectionString("DefaultConnection")
+        ?? "Server=(localdb)\\mssqllocaldb;Database=WebhookPagamentosDb;Trusted_Connection=true;";
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -14,7 +18,7 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddLogging();
 
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure(connectionString, useSqlite: false);
+builder.Services.AddInfrastructure(connectionString, useSqlite: useSqlite);
 
 builder.Services.AddCors(options =>
 {
@@ -34,14 +38,15 @@ using (var scope = app.Services.CreateScope())
     var services = scope.ServiceProvider;
     var context = services.GetRequiredService<WebhookPagamentosContext>();
 
-    // Check if using SQL Server (migrations) or SQLite/InMemory (EnsureCreated)
-    if (context.Database.IsRelational() && context.Database.ProviderName?.Contains("SqlServer") == true)
+    var providerName = context.Database.ProviderName ?? "";
+    if (providerName.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) ||
+        providerName.Contains("InMemory", StringComparison.OrdinalIgnoreCase))
     {
-        context.Database.Migrate();
+        context.Database.EnsureCreated();
     }
     else
     {
-        context.Database.EnsureCreated();
+        context.Database.Migrate();
     }
 }
 
