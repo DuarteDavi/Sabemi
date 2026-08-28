@@ -94,7 +94,7 @@ dotnet build
 dotnet test
 ```
 
-Resultado esperado: **12 testes passando**
+Resultado esperado: **22 testes passando** (10 integração + 12 unitários)
 
 ### 4. Executar a API
 
@@ -109,22 +109,19 @@ A API estará disponível em `http://localhost:5132`
 
 ### 5. Variáveis de Ambiente
 
-**Desenvolvimento** (padrão com SQLite):
+**Desenvolvimento**:
 ```bash
-API_KEY=webhook-secret-key-dev
+API_KEY=chave-segura-minimo-32-caracteres
 ```
 
 **Produção** (SQL Server):
 ```bash
 ASPNETCORE_ENVIRONMENT=Production
-API_KEY=seu-api-key-seguro
-ConnectionString=Server=seu-servidor;Database=WebhookPagamentosDb;...
+API_KEY=sua-chave-segura-de-producao-minimo-32-caracteres
+ConnectionString=Server=seu-servidor;Database=WebhookPagamentosDb;User Id=usuario;Password=senha;TrustServerCertificate=true;
 ```
 
-Crie `.env` com:
-```
-API_KEY=webhook-secret-key-dev
-```
+Referência: Veja `.env.example` para modelo. **Nunca versione `.env`** em produção.
 
 ## Testes Manuais
 
@@ -132,13 +129,13 @@ API_KEY=webhook-secret-key-dev
 
 ```bash
 curl -X POST http://localhost:5132/api/webhooks/pagamento \
-  -H "X-API-Key: webhook-secret-key-dev" \
+  -H "X-API-Key: seu-api-key-aqui" \
   -H "Content-Type: application/json" \
   -d '{
-    "idTransacao": "TRX-001",
-    "idContrato": "CTR-001",
+    "id_transacao": "TRX-001",
+    "id_contrato": "CTR-001",
     "valor": 100.50,
-    "dataPagamento": "2026-08-27T10:30:00Z",
+    "data_pagamento": "2026-08-27T10:30:00Z",
     "status": "Sucesso"
   }'
 ```
@@ -187,13 +184,13 @@ curl "http://localhost:5132/api/webhooks/eventos/filtrar?idContrato=CTR-001"
 
 ```bash
 curl -X POST http://localhost:5132/api/webhooks/pagamento \
-  -H "X-API-Key: webhook-secret-key-dev" \
+  -H "X-API-Key: seu-api-key-aqui" \
   -H "Content-Type: application/json" \
   -d '{
-    "idTransacao": "TRX-002",
-    "idContrato": "CTR-002",
+    "id_transacao": "TRX-002",
+    "id_contrato": "CTR-002",
     "valor": -100,
-    "dataPagamento": "2026-08-27T10:30:00Z",
+    "data_pagamento": "2026-08-27T10:30:00Z",
     "status": "Sucesso"
   }'
 ```
@@ -225,23 +222,35 @@ curl -X POST http://localhost:5132/api/webhooks/pagamento \
 
 ### Testes Unitários (12 testes)
 
-**PagamentoServiceTests**:
+**PagamentoServiceTests** (5 testes):
 - Webhook com dados válidos → sucesso
 - Webhook duplicado → idempotência
 - Listar eventos → retorna todos
 - Filtrar por status → funciona
 - Filtrar por contrato → funciona
 
-**WebhookValidatorTests**:
+**WebhookValidatorTests** (4 testes):
 - Dados válidos → passa
 - IdTransacao vazio → falha
 - Valor negativo → falha
 - Status inválido → falha
 
-**IntegrationTests**:
-- Adicionar evento → persistido no BD
-- Buscar por contrato → filtra corretamente
-- Buscar por status → filtra corretamente
+**Fixtures** (3 testes):
+- Fixture básica para suporte a testes
+
+### Testes de Integração (10 testes)
+
+**WebhookIntegrationTests** com WebApplicationFactory:
+- POST com payload válido → 202 Accepted
+- POST sem API key → 401 Unauthorized
+- POST com API key inválida → 401 Unauthorized
+- POST com valor negativo → 400 Bad Request
+- POST com status inválido → 400 Bad Request
+- POST duplicado → idempotência com 202
+- GET eventos (lista vazia) → array vazio
+- GET eventos após persistência → retorna eventos
+- GET eventos filtrando por status → funciona
+- GET eventos filtrando por contrato → funciona
 
 ## Códigos HTTP
 
@@ -296,9 +305,9 @@ Status (DEFAULT: 'Ativo')
 ```bash
 # Enviar 2x - ambas retornam sucesso
 curl -X POST http://localhost:5132/api/webhooks/pagamento \
-  -H "X-API-Key: webhook-secret-key-dev" \
+  -H "X-API-Key: seu-api-key-aqui" \
   -H "Content-Type: application/json" \
-  -d '{"idTransacao":"TRX-001","idContrato":"CTR-001",...}'
+  -d '{"id_transacao":"TRX-001","id_contrato":"CTR-001","valor":100,"data_pagamento":"2026-08-27T10:30:00Z","status":"Sucesso"}'
 
 # Segunda requisição idêntica:
 # Retorna: "Webhook já processado (idempotência)"
