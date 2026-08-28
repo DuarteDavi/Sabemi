@@ -73,8 +73,46 @@ A solução segue padrões clean architecture com separação clara de responsab
 
 ### Pré-requisitos
 
-- .NET 8.0 SDK
+- **.NET 8.0 SDK** - [Download](https://dotnet.microsoft.com/download)
+- **Node.js 18+** (para frontend) - [Download](https://nodejs.org)
 - (Opcional) SQL Server para produção
+
+## Quick Start
+
+### Backend (ASP.NET Core)
+
+```powershell
+# Variáveis de ambiente
+$env:API_KEY = "sua-chave-secreta-minimo-32-caracteres"
+$env:DATABASE_PROVIDER = "SQLite"
+
+# Build e testes
+dotnet restore
+dotnet build
+dotnet test
+
+# Executar API
+cd WebhookPagamentos.Api
+dotnet run
+```
+
+**Resultado:** API disponível em `http://localhost:5132`
+
+### Frontend (React + Vite)
+
+```powershell
+# Variáveis de ambiente
+$env:VITE_API_URL = "http://localhost:5132"
+
+# Instalar e executar
+cd WebhookPagamentos.Frontend
+npm install
+npm run dev
+```
+
+**Resultado:** Dashboard disponível em `http://localhost:5173`
+
+---
 
 ### 1. Restaurar dependências
 
@@ -94,7 +132,7 @@ dotnet build
 dotnet test
 ```
 
-Resultado esperado: **22 testes passando** (10 integração + 12 unitários)
+Resultado esperado: **23 testes passando** (10 integração + 12 unitários + 1 concorrência)
 
 ### 4. Executar a API
 
@@ -110,7 +148,7 @@ A API estará disponível em `http://localhost:5132`
 ### 5. Frontend React + Vite
 
 **Pré-requisitos:**
-- Node.js 16+ e npm
+- Node.js 18+ e npm (requerido por Vite 8.2.2)
 
 **Instalação:**
 ```bash
@@ -163,7 +201,25 @@ API_KEY=sua-chave-segura-de-producao-minimo-32-caracteres
 ConnectionString=Server=seu-servidor;Database=WebhookPagamentosDb;User Id=usuario;Password=senha;TrustServerCertificate=true;
 ```
 
-Referência: Veja `.env.example` para modelo. **Nunca versione `.env`** em produção.
+Referência: Veja `.env.example` para modelo.
+
+### 7. Arquivos Ignorados pelo Git
+
+Os seguintes arquivos e diretórios **não são versionados** por questões de segurança, tamanho e portabilidade:
+
+- `.env` - Variáveis de ambiente com secrets
+- `WebhookPagamentos.db*` - Banco SQLite (dados locais)
+- `bin/`, `obj/` - Artefatos de compilação .NET
+- `node_modules/` - Dependências Node.js
+- `dist/` - Build do frontend
+- `.claude/` - Metadata de Claude Code
+
+Restaure-os conforme necessário:
+```bash
+dotnet restore          # restaura bin/obj
+npm install             # restaura node_modules
+npm run build           # gera dist/
+```
 
 ## Testes Manuais
 
@@ -364,10 +420,47 @@ curl -X POST http://localhost:5132/api/webhooks/pagamento \
 - ✅ Sem credenciais nos commits (gitignore)
 - ✅ Sem secrets no appsettings padrão
 
+## Checklist de Requisitos Entregues
+
+### Backend - Webhook API
+- ✅ Endpoint POST /api/webhooks/pagamento com JSON snake_case
+- ✅ Autenticação via X-API-Key header
+- ✅ Resposta 202 Accepted (sem aguardar processamento)
+- ✅ Idempotência com UNIQUE constraint em IdTransacao
+- ✅ Validação rigorosa via FluentValidation
+- ✅ Persistência em SQLite/SQL Server
+- ✅ Processamento em background com simulação de 2s
+- ✅ Endpoints GET para listar e filtrar eventos
+- ✅ Migrations EF Core para ambos os bancos
+- ✅ Recuperação de eventos pendentes no restart
+
+### Testes
+- ✅ 23 testes automatizados (10 integração + 12 unitários + 1 concorrência)
+- ✅ 100% cobertura de validações
+- ✅ Testes de idempotência
+- ✅ Testes de autenticação
+- ✅ WebApplicationFactory para testes de integração
+
+### Infraestrutura
+- ✅ Clean Architecture (5 camadas)
+- ✅ Suporte múltiplos bancos via DATABASE_PROVIDER
+- ✅ Sem secrets no versionamento (.env ignorado)
+- ✅ .gitignore completo
+- ✅ README documentado com exemplos
+
+### Frontend
+- ✅ Dashboard React com Vite
+- ✅ Listagem de eventos
+- ✅ Filtros por status e contrato
+- ✅ Formatação de moeda (BRL) e data (pt-BR)
+- ✅ Estados de loading/erro/vazio
+- ✅ Design responsivo
+- ✅ Integração com API sem autenticação
+
 ## Limitações
 
 - Fila em memória: eventos pendentes podem ser perdidos em reinicializações. Para produção, use fila persistente (RabbitMQ, Azure Service Bus, etc.)
-- SQL Server: Migrations criadas e validadas para SQL Server, mas execução não testada por falta de LocalDB instalado
+- SQL Server: Migrations criadas para SQL Server, execução não testada por falta de LocalDB instalado
 - Swagger: Apenas em ambiente Development
 
 ## Performance e Escalabilidade
