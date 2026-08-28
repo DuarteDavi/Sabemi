@@ -1,0 +1,403 @@
+# Webhook Pagamentos - Sistema de Processamento de Notificações de Pagamento
+
+Solução completa para receber, validar, armazenar e processar webhooks de pagamentos de forma segura e confiável.
+
+## Visão Geral
+
+O sistema processa notificações de pagamentos (webhooks) vindas de um banco parceiro, garantindo idempotência, persistência segura e processamento em background. Implementa validações rigorosas, autenticação por API Key e filtros avançados para consulta de eventos.
+
+## Arquitetura
+
+A solução segue padrões clean architecture com separação clara de responsabilidades:
+
+```
+├── WebhookPagamentos.Domain          # Modelos de domínio
+├── WebhookPagamentos.Application     # Serviços, validações e DTOs
+├── WebhookPagamentos.Infrastructure  # EF Core, migrations, repositórios
+├── WebhookPagamentos.Api             # Controllers e configuração
+└── WebhookPagamentos.Tests           # Testes unitários e integração
+```
+
+### Camadas
+
+- **Domain**: Entidades principais (EventoLog, StatusContrato)
+- **Application**: Lógica de negócio, validações FluentValidation, DTOs
+- **Infrastructure**: Persistência com EF Core, repositórios
+- **Api**: Endpoints REST, autenticação, CORS, Swagger
+
+## Tecnologias
+
+- **.NET 8.0** - Framework
+- **ASP.NET Core** - Web API
+- **Entity Framework Core 8.0** - ORM
+- **SQLite** - Banco de dados (desenvolvimento/teste)
+- **SQL Server** - Suportado (produção)
+- **FluentValidation** - Validações declarativas
+- **xUnit + Moq** - Testes
+- **Swagger/OpenAPI** - Documentação interativa
+
+## Requisitos Funcionais Implementados
+
+✅ **Endpoint POST /api/webhooks/pagamento**
+- Recebe JSON com: id_transacao, id_contrato, valor, data_pagamento, status
+- Validação de ApiKey via header X-API-Key
+- Resposta HTTP 202 Accepted
+
+✅ **Idempotência**
+- Valida duplicidade por id_transacao
+- Requisições duplicadas retornam sucesso sem reprocessar
+
+✅ **Persistência**
+- Tabela EventosLog: registro completo de cada webhook
+- Tabela StatusContrato: rastreamento de contratos
+- Índices em id_transacao (único), id_contrato, status
+
+✅ **Resiliência**
+- Endpoint responde imediatamente (202 Accepted)
+- Processamento pesado simulado (2 segundos) ocorre em background
+- Marca eventos como processados após sucesso
+
+✅ **Validações**
+- IdTransacao: obrigatório, máximo 50 caracteres
+- IdContrato: obrigatório, máximo 50 caracteres
+- Valor: maior que zero
+- DataPagamento: não pode ser no futuro
+- Status: apenas "Sucesso" ou "Erro"
+
+✅ **Filtros e Consultas**
+- GET /api/webhooks/eventos - listar todos
+- GET /api/webhooks/eventos/filtrar?status=Sucesso - filtrar por status
+- GET /api/webhooks/eventos/filtrar?idContrato=CTR-001 - filtrar por contrato
+
+## Configuração e Execução
+
+### Pré-requisitos
+
+- .NET 8.0 SDK
+- (Opcional) SQL Server para produção
+
+### 1. Restaurar dependências
+
+```bash
+dotnet restore
+```
+
+### 2. Compilar
+
+```bash
+dotnet build
+```
+
+### 3. Executar testes
+
+```bash
+dotnet test
+```
+
+Resultado esperado: **12 testes passando**
+
+### 4. Executar a API
+
+```bash
+cd WebhookPagamentos.Api
+dotnet run
+```
+
+A API estará disponível em `http://localhost:5132`
+
+- **Swagger UI**: http://localhost:5132/swagger
+
+### 5. Variáveis de Ambiente
+
+**Desenvolvimento** (padrão com SQLite):
+```bash
+API_KEY=webhook-secret-key-dev
+```
+
+**Produção** (SQL Server):
+```bash
+ASPNETCORE_ENVIRONMENT=Production
+API_KEY=seu-api-key-seguro
+ConnectionString=Server=seu-servidor;Database=WebhookPagamentosDb;...
+```
+
+Crie `.env` com:
+```
+API_KEY=webhook-secret-key-dev
+```
+
+## Testes Manuais
+
+### 1. Webhook Válido
+
+```bash
+curl -X POST http://localhost:5132/api/webhooks/pagamento \
+  -H "X-API-Key: webhook-secret-key-dev" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "idTransacao": "TRX-001",
+    "idContrato": "CTR-001",
+    "valor": 100.50,
+    "dataPagamento": "2026-08-27T10:30:00Z",
+    "status": "Sucesso"
+  }'
+```
+
+**Resposta esperada:**
+```json
+{
+  "sucesso": true,
+  "mensagem": "Webhook recebido com sucesso",
+  "idTransacao": "TRX-001"
+}
+```
+
+### 2. Idempotência (Webhook Duplicado)
+
+Enviar a mesma requisição novamente:
+```bash
+# Mesma requisição acima retorna:
+{
+  "sucesso": true,
+  "mensagem": "Webhook já processado (idempotência)",
+  "idTransacao": "TRX-001"
+}
+```
+
+### 3. Listar Eventos
+
+```bash
+curl http://localhost:5132/api/webhooks/eventos
+```
+
+### 4. Filtrar por Status
+
+```bash
+curl "http://localhost:5132/api/webhooks/eventos/filtrar?status=Sucesso"
+curl "http://localhost:5132/api/webhooks/eventos/filtrar?status=Erro"
+```
+
+### 5. Filtrar por Contrato
+
+```bash
+curl "http://localhost:5132/api/webhooks/eventos/filtrar?idContrato=CTR-001"
+```
+
+### 6. Validação de Dados (Valor Negativo)
+
+```bash
+curl -X POST http://localhost:5132/api/webhooks/pagamento \
+  -H "X-API-Key: webhook-secret-key-dev" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "idTransacao": "TRX-002",
+    "idContrato": "CTR-002",
+    "valor": -100,
+    "dataPagamento": "2026-08-27T10:30:00Z",
+    "status": "Sucesso"
+  }'
+```
+
+**Resposta esperada:**
+```json
+{
+  "sucesso": false,
+  "mensagem": "Dados inválidos",
+  "erros": ["Valor deve ser maior que zero"]
+}
+```
+
+### 7. Autenticação (API Key Inválida)
+
+```bash
+curl -X POST http://localhost:5132/api/webhooks/pagamento \
+  -H "X-API-Key: invalid-key" \
+  -H "Content-Type: application/json" \
+  -d '{...}'
+```
+
+**Resposta esperada:** HTTP 401 Unauthorized
+```json
+{"mensagem": "ApiKey inválida"}
+```
+
+## Estrutura de Testes
+
+### Testes Unitários (12 testes)
+
+**PagamentoServiceTests**:
+- Webhook com dados válidos → sucesso
+- Webhook duplicado → idempotência
+- Listar eventos → retorna todos
+- Filtrar por status → funciona
+- Filtrar por contrato → funciona
+
+**WebhookValidatorTests**:
+- Dados válidos → passa
+- IdTransacao vazio → falha
+- Valor negativo → falha
+- Status inválido → falha
+
+**IntegrationTests**:
+- Adicionar evento → persistido no BD
+- Buscar por contrato → filtra corretamente
+- Buscar por status → filtra corretamente
+
+## Códigos HTTP
+
+| Código | Cenário |
+|--------|---------|
+| 202 | Webhook aceito com sucesso |
+| 400 | Validação falhou |
+| 401 | API Key inválida ou ausente |
+| 500 | Erro interno do servidor |
+
+## Banco de Dados
+
+### Tabelas
+
+**EventosLog**
+```
+Id (PK, AutoIncrement)
+IdTransacao (UNIQUE, NÃO NULL)
+IdContrato (FK, NÃO NULL)
+Valor (REAL)
+DataPagamento (TEXT)
+Status (NÃO NULL)
+DataRecebimento (DEFAULT: DateTime.UtcNow)
+Processado (DEFAULT: false)
+ErroProcessamento (nullable)
+```
+
+**StatusContratos**
+```
+Id (PK, AutoIncrement)
+IdContrato (UNIQUE, NÃO NULL)
+SaldoRestante (REAL)
+UltimaAtualizacao (DEFAULT: DateTime.UtcNow)
+Status (DEFAULT: 'Ativo')
+```
+
+## Idempotência e Resiliência
+
+### Como Funciona
+
+1. **Recebimento**: POST chega ao endpoint
+2. **Validação**: Dados validados via FluentValidation
+3. **Verificação de Duplicidade**: Busca IdTransacao no BD
+4. **Resposta Imediata**: Retorna 202 sem aguardar processamento
+5. **Processamento em Background**: 
+   - Aguarda 2 segundos (simula operação pesada)
+   - Marca como processado
+   - Persiste resultado
+
+### Teste de Idempotência
+
+```bash
+# Enviar 2x - ambas retornam sucesso
+curl -X POST http://localhost:5132/api/webhooks/pagamento \
+  -H "X-API-Key: webhook-secret-key-dev" \
+  -H "Content-Type: application/json" \
+  -d '{"idTransacao":"TRX-001","idContrato":"CTR-001",...}'
+
+# Segunda requisição idêntica:
+# Retorna: "Webhook já processado (idempotência)"
+```
+
+## Segurança
+
+- ✅ Autenticação por ApiKey (header X-API-Key)
+- ✅ Validação rigorosa de entrada via FluentValidation
+- ✅ SQL injection prevenido (EF Core parameterizado)
+- ✅ CORS configurado para desenvolvimento
+- ✅ Sem credenciais nos commits (gitignore)
+- ✅ Sem secrets no appsettings padrão
+
+## Performance e Escalabilidade
+
+- ✅ Índices em campos críticos (IdTransacao, IdContrato, Status)
+- ✅ Queries assíncronas com CancellationToken
+- ✅ Processamento não-bloqueante em background
+- ✅ Conexão com pool de conexões EF Core
+
+## Troubleshooting
+
+### Erro: "The database is locked"
+Feche todas as instâncias da API. O arquivo `.db-wal` indica lock ativo.
+
+### API não inicia
+- Verifique se a porta 5132 está disponível
+- Limpe `bin/` e `obj/`: `dotnet clean`
+- Recrie o banco: delete `WebhookPagamentos.db*`
+
+### Testes falhando
+```bash
+dotnet test --verbosity detailed
+```
+
+## Estrutura de Arquivos
+
+```
+Sabemi/
+├── .gitignore
+├── README.md
+├── global.json
+├── WebhookPagamentos.sln
+├── WebhookPagamentos.Domain/
+│   └── Entities/
+│       ├── EventoLog.cs
+│       └── StatusContrato.cs
+├── WebhookPagamentos.Application/
+│   ├── DTOs/
+│   ├── Interfaces/
+│   ├── Services/
+│   ├── Validators/
+│   └── DependencyInjection.cs
+├── WebhookPagamentos.Infrastructure/
+│   ├── Data/
+│   │   └── WebhookPagamentosContext.cs
+│   ├── Migrations/
+│   ├── Repositories/
+│   └── DependencyInjection.cs
+├── WebhookPagamentos.Api/
+│   ├── Controllers/
+│   │   └── WebhooksController.cs
+│   ├── Program.cs
+│   └── appsettings.json
+└── WebhookPagamentos.Tests/
+    └── UnitTest1.cs (12 testes)
+```
+
+## CI/CD
+
+Build e teste antes de deployar:
+```bash
+dotnet build
+dotnet test
+dotnet publish -c Release
+```
+
+## Melhorias Futuras
+
+1. **Frontend React** para visualizar eventos em tempo real
+2. **Webhook para notificar consumidores** de sucesso/erro
+3. **Rate limiting** por ApiKey
+4. **Auditoria completa** de modificações
+5. **Retry automático** com backoff exponencial
+6. **Métricas e monitoramento** (Prometheus, ELK)
+7. **Autenticação JWT** adicional
+8. **Paginação** nos endpoints de listagem
+
+## Suporte e Documentação
+
+- **Swagger**: http://localhost:5132/swagger (quando API rodando)
+- **Código-fonte**: Bem estruturado e comentado
+- **Testes**: 12 exemplos de uso
+
+## Licença
+
+Projeto de avaliação técnica - Sabemi TEC
+
+---
+
+**Desenvolvido com** ✅ build, ✅ testes, ✅ documentação
